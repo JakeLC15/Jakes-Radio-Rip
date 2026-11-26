@@ -2237,7 +2237,7 @@ class IngressHandler(BaseHTTPRequestHandler):
             <div class="stat">
                 Ads Removed
                 <div class="stat-value" id="stat-ads-removed">{ads_removed}</div>
-                <small>Files smaller than {MIN_FILE_SIZE_MB} MB</small>
+                <small>Files less than {MIN_FILE_SIZE_MB} MB</small>
             </div>
             
             <div class="stat">
