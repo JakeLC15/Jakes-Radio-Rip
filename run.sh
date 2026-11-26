@@ -341,13 +341,6 @@ watch_all_completed_files() {
     done
 }
 
-# Start watcher if not in continuous_recording mode
-GLOBAL_WATCHER_PID=""
-if [ "${CONTINUOUS_RECORDING}" != "true" ]; then
-    watch_all_completed_files &
-    GLOBAL_WATCHER_PID=$!
-fi
-
 STREAM_URLS_JSON=$(printf '%s\n' "${STREAM_URLS[@]}" |
     jq -Rsc 'split("\n") | map(select(length > 0))')
 export STREAM_URLS_JSON
@@ -367,6 +360,22 @@ if nas_state_is_online && [ -f "$STATUS_FILE" ]; then
             echo "⚠️ Could not remove inactive stream statuses"
         fi
     ) 200>"$STATUS_LOCK"
+fi
+
+# Pre-create all configured stream folders BEFORE starting inotifywait
+if nas_state_is_online; then
+    for URL in "${STREAM_URLS[@]}"; do
+        FOLDER_NAME=$(echo "$URL" | awk -F/ '{print $3}')
+        [ -z "$FOLDER_NAME" ] && FOLDER_NAME="stream"
+        mkdir -p "${BASE_OUTPUT_DIR}/${FOLDER_NAME}" 2>/dev/null || true
+    done
+fi
+
+# Now start watcher after all stream folders already exist
+GLOBAL_WATCHER_PID=""
+if [ "${CONTINUOUS_RECORDING}" != "true" ]; then
+    watch_all_completed_files &
+    GLOBAL_WATCHER_PID=$!
 fi
 
 # Track Background
