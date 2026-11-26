@@ -2,7 +2,7 @@
 
 echo "========================================"
 echo "JAKE'S STATION RIPPER STARTING"
-echo "BUILD TEST: 2026-11-02-5"
+echo "BUILD TEST: 2026-11-26-1"
 echo "========================================"
 
 set -uo pipefail
@@ -2155,14 +2155,14 @@ class IngressHandler(BaseHTTPRequestHandler):
         recent_rows = ""
         for mtime, path in files[:10]:
             name = os.path.splitext(os.path.basename(path))[0]
-            station = os.path.basename(os.path.dirname(path))
-            when = datetime.fromtimestamp(mtime).strftime("%H:%M:%S")
+            rel_folder = os.path.relpath(os.path.dirname(path), BASE_OUTPUT_DIR)
+            when = datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M:%S")
 
             recent_rows += f"""
                     <li>
                         <div style="display: flex; flex-direction: column; width: 100%;">
-                            <span style="font-weight: 500; color: #fff; word-break: break-all;">{name}</span>
-                            <small style="color: #999; margin-top: 3px;">📁 {station} · ⏱️ {when}</small>
+                            <span style="font-weight: 500; color: #fff; word-break: break-all;">{html.escape(name)}</span>
+                            <small style="color: #999; margin-top: 3px;">📁 {html.escape(rel_folder)} · ⏱️ {when}</small>
                         </div>
                     </li>
             """
@@ -2230,7 +2230,7 @@ class IngressHandler(BaseHTTPRequestHandler):
             </div>
 
             <div class="stat">
-                Tracks Today
+                Tracks Today ({datetime.now().strftime("%Y-%m-%d")})
                 <div class="stat-value" id="stat-today">{today_count}</div>
             </div>
 
