@@ -2,7 +2,7 @@
 
 echo "========================================"
 echo "JAKE'S STATION RIPPER STARTING"
-echo "BUILD TEST: 2026-11-26-1"
+echo "BUILD TEST: 2026-11-27-1"
 echo "========================================"
 
 set -uo pipefail
@@ -247,18 +247,31 @@ increment_duplicates_removed() {
 }
 
 # File monitor
+# inotifywait writes "Watches established." to stderr only after its recursive
+# watches are active. The startup code waits for this marker before launching
+# Streamripper, preventing the first completed tracks from racing the watcher.
+WATCHER_READY_FILE="/tmp/jakes_station_ripper_watcher_ready_$$"
 watch_all_completed_files() {
     echo "👀 MP3 monitoring and cleanup started: $BASE_OUTPUT_DIR"
     while true; do
       while ! nas_state_is_online; do sleep 5; done
       inotifywait \
         --monitor \
-        --quiet \
         --recursive \
         --event close_write \
         --event moved_to \
         --format '%w%f' \
-        "$BASE_OUTPUT_DIR" |
+        "$BASE_OUTPUT_DIR" \
+        2> >(while IFS= read -r WATCH_LOG; do
+            case "$WATCH_LOG" in
+                *"Watches established."*)
+                    touch "$WATCHER_READY_FILE"
+                    ;;
+                *)
+                    printf '%s\n' "$WATCH_LOG" >&2
+                    ;;
+            esac
+        done) |
     while IFS= read -r REAL_PATH; do
         nas_state_is_online || continue
 
@@ -374,8 +387,17 @@ fi
 # Now start watcher after all stream folders already exist
 GLOBAL_WATCHER_PID=""
 if [ "${CONTINUOUS_RECORDING}" != "true" ]; then
+    rm -f "$WATCHER_READY_FILE"
     watch_all_completed_files &
     GLOBAL_WATCHER_PID=$!
+
+    echo "⏳ Waiting for the recursive MP3 watcher to finish setting up..."
+    # If NAS monitoring is enabled, this intentionally waits until the NAS is
+    # online and inotifywait has successfully attached its watches.
+    while [ ! -f "$WATCHER_READY_FILE" ]; do
+        sleep 0.2
+    done
+    echo "✅ MP3 watcher is ready. Starting stream recordings."
 fi
 
 # Track Background
@@ -3021,6 +3043,7 @@ shutdown_handler() {
     if [ -n "${GLOBAL_WATCHER_PID:-}" ]; then
         kill "$GLOBAL_WATCHER_PID" 2>/dev/null || true
     fi
+    rm -f "${WATCHER_READY_FILE:-/tmp/jakes_station_ripper_watcher_ready_unused}"
     if [ -n "${NAS_MONITOR_PID:-}" ]; then
         kill "$NAS_MONITOR_PID" 2>/dev/null || true
     fi
@@ -3061,6 +3084,5 @@ python3 /tmp/server.py &
 PYTHON_PID=$!
 
 # Wait for Python server
-
 
 wait "$PYTHON_PID"
