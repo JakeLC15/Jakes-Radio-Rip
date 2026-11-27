@@ -1,5 +1,7 @@
 # Changelog
 
+## 2026.11.27-1
+- **Fixed:** Race condition that was keeping newly added urls from being automatically tagged and a few other bug fixes.
 ## 2026.10.29-1
 - **Added:** Nas storage protection. If configured, Stops streamripper if NAS disconnects and won't start until NAS is online.
 ## 2026.10.26-2
